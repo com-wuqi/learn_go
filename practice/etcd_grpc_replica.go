@@ -3,6 +3,7 @@ package practice
 import (
 	"context"
 	"fmt"
+	"net"
 	"sync"
 
 	"LearnGo/api/demo"
@@ -41,7 +42,12 @@ type labeledGreeter struct {
 
 func (g *labeledGreeter) SayHello(ctx context.Context, req *demo.HelloRequest) (*demo.HelloReply, error) {
 	// TODO
-	return nil, nil
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+		return &demo.HelloReply{Message: fmt.Sprintf("label: %s, name: %s", g.label, req.GetName())}, nil
+	}
 }
 
 // StartRegisteredGreeter 启动并注册一个 gRPC 副本。
@@ -54,7 +60,37 @@ func (g *labeledGreeter) SayHello(ctx context.Context, req *demo.HelloRequest) (
 //   - 成功返回后服务可立即被调用
 func StartRegisteredGreeter(ctx context.Context, cli *clientv3.Client, service, instanceID, label string, ttl int64) (*RegisteredGreeter, error) {
 	// TODO
-	return nil, fmt.Errorf("TODO: implement StartRegisteredGreeter")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	server := grpc.NewServer()
+	demo.RegisterGreeterServer(server, &labeledGreeter{label: label})
+	go func() {
+		err := server.Serve(ln)
+		if err != nil {
+			fmt.Printf("gRPC server error: %v\n", err)
+		}
+	}()
+	_, stop, err := RegisterServiceWithHeartbeat(ctx, cli, service, instanceID, ln.Addr().String(), ttl)
+	if err != nil {
+		select {
+		case <-ctx.Done():
+			server.Stop()
+		default:
+			server.GracefulStop()
+		}
+		return nil, err
+	}
+	greeter := &RegisteredGreeter{
+		Addr:             ln.Addr().String(),
+		InstanceID:       instanceID,
+		server:           server,
+		stopRegistration: stop,
+		stopOnce:         sync.Once{},
+		stopErr:          nil,
+	}
+	return greeter, nil
 }
 
 // Stop 注销并停止副本；必须幂等，且重复调用返回第一次的错误。
@@ -65,7 +101,11 @@ func StartRegisteredGreeter(ctx context.Context, cli *clientv3.Client, service, 
 //  3. errors.Join 合并错误
 func (r *RegisteredGreeter) Stop() error {
 	// TODO
-	return nil
+	r.stopOnce.Do(func() {
+		r.stopErr = r.stopRegistration()
+		r.server.Stop()
+	})
+	return r.stopErr
 }
 
 // 自检：

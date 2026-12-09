@@ -2,6 +2,7 @@ package practice
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -91,5 +92,22 @@ func TestEtcdRegisteredGreeterLifecycle(t *testing.T) {
 	}
 	if len(getResp.Kvs) != 0 {
 		t.Fatalf("registration remains after Stop: %#v", getResp.Kvs)
+	}
+}
+
+func TestEtcdRegisteredGreeterStopPreservesFirstError(t *testing.T) {
+	wantErr := errors.New("deregister failed")
+	replica := &RegisteredGreeter{
+		server: grpc.NewServer(),
+		stopRegistration: func() error {
+			return wantErr
+		},
+	}
+
+	if err := replica.Stop(); !errors.Is(err, wantErr) {
+		t.Fatalf("first Stop() = %v, want %v", err, wantErr)
+	}
+	if err := replica.Stop(); !errors.Is(err, wantErr) {
+		t.Fatalf("second Stop() = %v, want %v", err, wantErr)
 	}
 }

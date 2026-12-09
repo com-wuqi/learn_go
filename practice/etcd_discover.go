@@ -219,9 +219,9 @@ func (d *ServiceDiscovery) run(startRevision int64) {
 			d.instances = insMap
 			d.revision = newRevision
 			d.mu.Unlock()
-			d.notifySubscribers() // 重建后通知
-			newRevision += 1      // 锁外固定revision为接下来watch的
-			revision = newRevision
+			d.notifySubscribers()  // 重建后通知
+			newRevision += 1       // 锁外固定revision为接下来watch的
+			revision = newRevision // 此处只有这个循环使用
 			needToResync = false
 			continue
 		}
@@ -246,7 +246,7 @@ func (d *ServiceDiscovery) run(startRevision int64) {
 			}
 			if resp.Header != nil {
 				d.mu.Lock()
-				d.revision = resp.Header.GetRevision()
+				d.revision = resp.Header.GetRevision() // 暴露的应该说已经应用的
 				d.mu.Unlock()
 				revision = resp.Header.GetRevision() + 1
 			}
@@ -262,7 +262,7 @@ func (d *ServiceDiscovery) reportError(err error) {
 		return
 	}
 	select {
-	case d.errors <- err:
+	case d.errors <- err: // 非阻塞写
 	default:
 	}
 }

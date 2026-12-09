@@ -100,7 +100,7 @@ type etcdDiscoveryResolver struct {
 //   - 返回前至少调用一次 cc.UpdateState 发布当前完整地址列表
 //   - 后台观察 subscription.Updates 和 discovery.Errors
 //   - discovery 的 Updates 关闭时退出后台循环；Close 等待该循环结束
-func (b *EtcdResolverBuilder) Build(target resolver.Target, cc resolver.ClientConn, opts resolver.BuildOptions) (resolver.Resolver, error) {
+func (b *EtcdResolverBuilder) Build(target resolver.Target, cc resolver.ClientConn, _ resolver.BuildOptions) (resolver.Resolver, error) {
 	// TODO
 	server, err := ResolverServiceName(target)
 	if err != nil {

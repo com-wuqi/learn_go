@@ -13,9 +13,9 @@
 - [ ] 3.3-E：综合——多副本 gRPC 服务注册到 etcd，客户端经 etcd 发现并调用
     - [x] 3.3-E1：ServiceDiscovery 订阅契约（初始快照 + 变更通知 + 取消/关闭）— 2026-11-03 验收通过
     - [x] 3.3-E2：etcd-backed gRPC resolver（初始地址 + 动态更新）— 2026-11-13 验收通过
-    - [ ] 3.3-R：3.3 综合复习（概念、代码路线、实验、口述验收）— E3A 前置
+    - [x] 3.3-R：3.3 综合复习（概念、代码路线、实验、口述验收）— 2026-12-09 完成
   - [ ] 3.3-E3：多副本注册、round_robin 调用与下线故障切换
-      - [ ] 3.3-E3A：单副本 gRPC 服务注册、可调用、幂等注销
+      - [x] 3.3-E3A：单副本 gRPC 服务注册、可调用、幂等注销— 2026-12-09 验收通过
       - [ ] 3.3-E3B：客户端经 etcd resolver round_robin 调用与副本下线切换
 
 > 3.3-B 关键结论（2026-08-30 沉淀）：
@@ -74,16 +74,25 @@
 > - resolver.Close 必须调用自己持有的 subscription.Cancel，再 Close discovery；不能越过所有权直接操作内部 subscriber map
 > - 测试：`practice/etcd_resolver_test.go`
 
-> 3.3-E3A 契约（2026-11-13，练习待实现）：
+> 3.3-E3A 关键结论（2026-12-09 验收通过）：
 > - 启动一个监听 `127.0.0.1:0` 的 Greeter gRPC server，并返回实际监听地址
 > - 注册复用 RegisterServiceWithHeartbeat；etcd value 必须是实际 gRPC 地址
 > - 启动完成后，既可直接通过 Address 调用，也能在 etcd 查到该实例
 > - Stop 必须先撤销注册/租约，再停止 gRPC server；返回注册注销与服务器清理错误
 > - Stop 幂等并等待心跳注销完成；失败路径必须清理监听器和 server
+> - Stop 必须返回保存下来的首次错误；第二次调用不能因 Once 未再次执行而返回 nil
 > - 测试：`practice/etcd_grpc_replica_test.go`
 
-> 3.3-R 复习闸门（2026-11-13 开始）：
+> 3.3-R 复习闸门（2026-12-09 完成）：
 > - 不新增功能练习，先把注册、发现、订阅、resolver 的生命周期连成完整因果链
 > - 复习材料：`docs/review-3.3.md`
 > - 通过标准：能不看答案解释 revision+1、压缩恢复、错误回压、订阅关闭和资源所有权，并完成实验记录
-> - 复习通过后再回到 E3A；当前 E3A 骨架保留但暂不继续实现
+> - 复习已完成并恢复 E3A；下一步只在 E3B 验证客户端 resolver、round_robin 和下线切换
+
+> 3.3-E3B 契约（2026-12-09，练习待实现）：
+> - `NewEtcdServiceConn` 使用 `etcd:///<service>`、E2 Builder、insecure transport 和 round_robin
+> - 函数只负责配置 ClientConn；连接失败会异步体现为 RPC 错误
+> - 调用方创建并拥有 etcd client；ClientConn 调用方负责 Close，Close 会终止 resolver
+> - 两个已注册 Greeter 副本都应收到请求，客户端不手工选择地址
+> - 一个副本 Stop 后，后续 RPC 在等待 READY 的条件下由剩余副本继续处理
+> - 测试：`practice/etcd_grpc_client_test.go`

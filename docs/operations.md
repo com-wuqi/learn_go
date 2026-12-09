@@ -64,6 +64,8 @@
 - `practice/etcd_resolver_test.go` — 3.3-E2 resolver 验收测试
 - `practice/etcd_grpc_replica.go` — 3.3-E3A 注册式 gRPC 副本练习
 - `practice/etcd_grpc_replica_test.go` — 3.3-E3A 副本生命周期验收测试
+- `practice/etcd_grpc_client.go` — 3.3-E3B etcd resolver 客户端练习
+- `practice/etcd_grpc_client_test.go` — 3.3-E3B round_robin 与故障切换验收
 - `docs/review-3.3.md` — 3.3-R 系统复习与口述验收
 - `practice/etcd_basic.go` — 3.3-B 练习（Go client v3
   基础，已完成：ConnectEtcd/EtcdPutGet/EtcdListPrefix/EtcdWatchPrefix/EtcdLeasePut）
