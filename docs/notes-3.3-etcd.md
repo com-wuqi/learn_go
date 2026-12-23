@@ -10,13 +10,13 @@
 - [x] 3.3-B：Go client v3 基础（Put/Get/ListPrefix/Watch/LeasePut）— practice/etcd_basic.go
 - [x] 3.3-C：服务注册（lease 注册 + KeepAlive 自动续约 + 优雅注销）— practice/etcd_register.go（2026-10-16 检查通过）
 - [x] 3.3-D：服务发现（Watch 维护本地实例列表 + 故障容错）— practice/etcd_discover.go（2026-11-03 验收通过）
-- [ ] 3.3-E：综合——多副本 gRPC 服务注册到 etcd，客户端经 etcd 发现并调用
+- [x] 3.3-E：综合——多副本 gRPC 服务注册到 etcd，客户端经 etcd 发现并调用
     - [x] 3.3-E1：ServiceDiscovery 订阅契约（初始快照 + 变更通知 + 取消/关闭）— 2026-11-03 验收通过
     - [x] 3.3-E2：etcd-backed gRPC resolver（初始地址 + 动态更新）— 2026-11-13 验收通过
     - [x] 3.3-R：3.3 综合复习（概念、代码路线、实验、口述验收）— 2026-12-09 完成
-  - [ ] 3.3-E3：多副本注册、round_robin 调用与下线故障切换
+    - [x] 3.3-E3：多副本注册、round_robin 调用与下线故障切换
       - [x] 3.3-E3A：单副本 gRPC 服务注册、可调用、幂等注销— 2026-12-09 验收通过
-      - [ ] 3.3-E3B：客户端经 etcd resolver round_robin 调用与副本下线切换
+      - [x] 3.3-E3B：客户端经 etcd resolver round_robin 调用与副本下线切换 — 2026-12-23 验收通过
 
 > 3.3-B 关键结论（2026-08-30 沉淀）：
 > - key 组织：`/services/<服务名>/<实例ID>` -> 地址，前缀查询即"发现该服务的所有实例"
@@ -89,10 +89,12 @@
 > - 通过标准：能不看答案解释 revision+1、压缩恢复、错误回压、订阅关闭和资源所有权，并完成实验记录
 > - 复习已完成并恢复 E3A；下一步只在 E3B 验证客户端 resolver、round_robin 和下线切换
 
-> 3.3-E3B 契约（2026-12-09，练习待实现）：
-> - `NewEtcdServiceConn` 使用 `etcd:///<service>`、E2 Builder、insecure transport 和 round_robin
-> - 函数只负责配置 ClientConn；连接失败会异步体现为 RPC 错误
-> - 调用方创建并拥有 etcd client；ClientConn 调用方负责 Close，Close 会终止 resolver
-> - 两个已注册 Greeter 副本都应收到请求，客户端不手工选择地址
-> - 一个副本 Stop 后，后续 RPC 在等待 READY 的条件下由剩余副本继续处理
-> - 测试：`practice/etcd_grpc_client_test.go`
+> 3.3-E3B 关键结论（2026-12-23 验收通过）：
+> - `NewEtcdServiceConn` 的目标必须精确为 `etcd:///<service>`；多写尾斜杠会变成 `/services/<service>//`，无法匹配注册前缀
+> - 创建 ClientConn 前校验 service 是有效的裸服务名；不要静默 `TrimSpace` 后继续连接，避免不同输入被当成同一服务
+> - 配置 E2 Builder、insecure transport 和默认 `round_robin`；`grpc.NewClient` 是惰性的，配置错误之外的连接问题通常在 RPC
+>   时暴露
+> - 函数只负责配置 ClientConn；ClientConn 由调用方关闭，Close 会终止 resolver，但不会关闭共享 etcd client
+> - 客户端不手工选择实例：resolver 的完整地址更新交给 gRPC 负载均衡器，两个公开副本都能收到请求
+> - 副本 Stop 并撤销租约后，其地址从 resolver 状态中移除；后续 RPC 在 `WaitForReady` 下由剩余 READY 副本继续处理
+> - E3B 验收及完整 3.3 race 回归通过；测试：`practice/etcd_grpc_client_test.go`

@@ -2,10 +2,13 @@ package practice
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"go.etcd.io/etcd/client/v3"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 // ============================================================
@@ -30,6 +33,23 @@ import (
 //   - grpc.NewClient 是惰性的，连接错误通常在 RPC 时出现
 func NewEtcdServiceConn(ctx context.Context, cli *clientv3.Client, service string) (*grpc.ClientConn, error) {
 	// TODO
-
-	return nil, fmt.Errorf("TODO: implement NewEtcdServiceConn")
+	// check service
+	if service != strings.TrimSpace(service) {
+		return nil, errors.New("invalid service name")
+	}
+	if strings.TrimSpace(service) == "" || strings.Contains(service, "/") || strings.Contains(service, " ") {
+		// better space check : strings.IndexFunc(service, unicode.IsSpace) >= 0
+		return nil, errors.New("invalid service name")
+	}
+	target := fmt.Sprintf("etcd:///%s", service)
+	conn, err := grpc.NewClient(
+		target,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithResolvers(NewEtcdResolverBuilder(ctx, cli)),
+		grpc.WithDefaultServiceConfig(`{"loadBalancingPolicy":"round_robin"}`),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return conn, nil
 }

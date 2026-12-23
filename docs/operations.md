@@ -64,9 +64,14 @@
 - `practice/etcd_resolver_test.go` — 3.3-E2 resolver 验收测试
 - `practice/etcd_grpc_replica.go` — 3.3-E3A 注册式 gRPC 副本练习
 - `practice/etcd_grpc_replica_test.go` — 3.3-E3A 副本生命周期验收测试
-- `practice/etcd_grpc_client.go` — 3.3-E3B etcd resolver 客户端练习
+- `practice/etcd_grpc_client.go` — 3.3-E3B etcd resolver 客户端练习（2026-12-23 验收通过）
 - `practice/etcd_grpc_client_test.go` — 3.3-E3B round_robin 与故障切换验收
 - `docs/review-3.3.md` — 3.3-R 系统复习与口述验收
+- `practice/load_balancer.go` — 3.4-A 并发安全 round_robin 核心（2026-12-23 验收通过）
+- `practice/load_balancer_test.go` — 3.4-A 快照校验、并发选择、原子更新与所有权验收
+- `practice/least_in_flight.go` — 3.4-B 最少进行中请求与 lease 生命周期练习（TODO 待实现）
+- `practice/least_in_flight_test.go` — 3.4-B 最小负载选择、幂等释放、更新与并发验收
+- `docs/notes-3.4-load-balancing.md` — 3.3-E 客户端链路复盘、3.4 阶段计划、3.4-A 结论与 3.4-B 契约
 - `practice/etcd_basic.go` — 3.3-B 练习（Go client v3
   基础，已完成：ConnectEtcd/EtcdPutGet/EtcdListPrefix/EtcdWatchPrefix/EtcdLeasePut）
 - `cmd/part1/` / `cmd/part2/` / `cmd/part3/` — 按阶段运行演示
@@ -77,3 +82,14 @@
   - `go run cmd/etcd-demo/main.go` — 运行 etcd 基础 + 服务发现演示
     - 练习验证：直接 `go build ./practice/...` 检查编译
   - 验收测试：`ETCD_ENDPOINT=127.0.0.1:2379 go test ./practice -run EtcdDiscovery -v`
+  - E3B 集成与 race：
+    `ETCD_ENDPOINT=127.0.0.1:2379 GOCACHE=/tmp/learngo-build-cache go test -race ./practice -run TestEtcdGRPCRoundRobinAndFailover -v -count=1 -timeout=30s`
+  - 完整 3.3 race 回归：
+    `ETCD_ENDPOINT=127.0.0.1:2379 GOCACHE=/tmp/learngo-build-cache go test -race ./practice -run 'Etcd(Discovery|Resolver|RegisteredGreeter|GRPCRoundRobinAndFailover)' -v -count=1 -timeout=45s`
+- 3.4-A 负载均衡验收：
+    - 普通测试：`go test ./practice -run TestRoundRobinBalancer -v -count=1`
+    - race：`GOCACHE=/tmp/learngo-build-cache go test -race ./practice -run TestRoundRobinBalancer -v -count=1`
+- 3.4-B 最少进行中请求验收：
+    - 普通测试：`go test ./practice -run 'Test(LeastInFlightBalancer|BackendLease)' -v -count=1`
+    - race：
+      `GOCACHE=/tmp/learngo-build-cache go test -race ./practice -run 'Test(LeastInFlightBalancer|BackendLease)' -v -count=1`
